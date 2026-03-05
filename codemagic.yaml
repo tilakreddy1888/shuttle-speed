@@ -1,0 +1,87 @@
+workflows:
+  ios-build:
+    name: ShuttleSpeed iOS Build
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      flutter: 3.41.3
+      xcode: latest
+      # ── For signed builds, add these in Codemagic UI under Environment Variables ──
+      # groups:
+      #   - apple_credentials
+      # vars:
+      #   BUNDLE_ID: "com.shuttlespeed.app"
+      #   APP_STORE_CONNECT_KEY_IDENTIFIER: "YOUR_KEY_ID"
+      #   APP_STORE_CONNECT_ISSUER_ID: "YOUR_ISSUER_ID"
+      #   APP_STORE_CONNECT_PRIVATE_KEY: "YOUR_P8_KEY_CONTENTS"
+
+    triggering:
+      events:
+        - push
+        - tag
+      branch_patterns:
+        - pattern: main
+          include: true
+      tag_patterns:
+        - pattern: 'v*'
+          include: true
+
+    scripts:
+      - name: Get dependencies
+        script: flutter pub get
+
+      - name: Analyze
+        script: flutter analyze --no-fatal-infos
+
+      - name: Set up code signing (unsigned)
+        script: |
+          # For unsigned builds (testing only):
+          xcodebuild -project ios/Runner.xcodeproj -scheme Runner -configuration Release CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO -allowProvisioningUpdates || true
+
+      - name: Build iOS
+        script: flutter build ios --release --no-codesign
+
+      - name: Create IPA
+        script: |
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -r ShuttleSpeed.ipa Payload
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+
+    # ── For signed builds with App Store Connect ──
+    # publishing:
+    #   app_store_connect:
+    #     auth: integration
+    #     submit_to_testflight: true
+    #     beta_groups:
+    #       - Testers
+
+  android-build:
+    name: ShuttleSpeed Android Build
+    max_build_duration: 30
+    instance_type: linux_x2
+
+    environment:
+      flutter: 3.41.3
+      java: 17
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+
+    scripts:
+      - name: Get dependencies
+        script: flutter pub get
+
+      - name: Build APK
+        script: flutter build apk --release
+
+    artifacts:
+      - build/app/outputs/flutter-apk/app-release.apk

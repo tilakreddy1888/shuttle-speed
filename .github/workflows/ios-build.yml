@@ -1,0 +1,93 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:  # Manual trigger from GitHub UI
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.3'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze code
+        run: flutter analyze --no-fatal-infos
+
+      # Build unsigned iOS app (no Apple Developer account needed for testing)
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      # Create unsigned IPA from the .app bundle
+      - name: Create unsigned IPA
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -r ShuttleSpeed-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShuttleSpeed-iOS
+          path: build/ios/ipa/ShuttleSpeed-unsigned.ipa
+          retention-days: 30
+
+      # ─── SIGNED BUILD (uncomment when you have Apple Developer certs) ───
+      # To enable signed builds for App Store / TestFlight:
+      #
+      # 1. Add these GitHub Secrets:
+      #    - APPLE_CERTIFICATE_BASE64    (p12 export, base64 encoded)
+      #    - APPLE_CERTIFICATE_PASSWORD  (p12 password)
+      #    - APPLE_PROVISIONING_PROFILE  (mobileprovision, base64 encoded)
+      #    - APPLE_KEYCHAIN_PASSWORD     (any strong password)
+      #
+      # 2. Uncomment the steps below and comment out the "no codesign" steps above
+      #
+      # - name: Install Apple Certificate
+      #   env:
+      #     CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+      #     CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      #     KEYCHAIN_PASSWORD: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
+      #   run: |
+      #     CERTIFICATE_PATH=$RUNNER_TEMP/build_certificate.p12
+      #     KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+      #     echo -n "$CERTIFICATE_BASE64" | base64 --decode -o $CERTIFICATE_PATH
+      #     security create-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+      #     security set-keychain-settings -lut 21600 $KEYCHAIN_PATH
+      #     security unlock-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+      #     security import $CERTIFICATE_PATH -P "$CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k $KEYCHAIN_PATH
+      #     security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+      #     security list-keychain -d user -s $KEYCHAIN_PATH
+      #
+      # - name: Install Provisioning Profile
+      #   env:
+      #     PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
+      #   run: |
+      #     PP_PATH=$RUNNER_TEMP/build_pp.mobileprovision
+      #     echo -n "$PROVISIONING_PROFILE_BASE64" | base64 --decode -o $PP_PATH
+      #     mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+      #     cp $PP_PATH ~/Library/MobileDevice/Provisioning\ Profiles
+      #
+      # - name: Build signed IPA
+      #   run: flutter build ipa --release --export-options-plist=ios/ExportOptions.plist
+      #
+      # - name: Upload signed IPA
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: ShuttleSpeed-iOS-Signed
+      #     path: build/ios/ipa/*.ipa
