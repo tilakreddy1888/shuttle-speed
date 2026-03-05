@@ -9,6 +9,7 @@ import '../core/constants.dart';
 /// pixel coordinates to real-world court coordinates in meters.
 class CourtCalibrator {
   /// The 3×3 homography matrix (row-major, 9 elements).
+  // ignore: non_constant_identifier_names
   List<double>? _H;
 
   /// Whether calibration has been performed.
@@ -138,6 +139,7 @@ class CourtCalibrator {
   List<double> _solveHomogeneous(List<List<double>> A) {
     final n = A.length; // 8
     // Move last column to RHS: A'h' = -a9
+    // ignore: non_constant_identifier_names
     final A8 = List.generate(n, (i) => List.generate(8, (j) => A[i][j]));
     final b = List.generate(n, (i) => -A[i][8]);
 

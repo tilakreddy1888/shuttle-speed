@@ -18,7 +18,6 @@ class CalibrationScreen extends StatefulWidget {
 class _CalibrationScreenState extends State<CalibrationScreen> {
   final _profileNameController = TextEditingController(text: 'My Court');
   bool _calibrationDone = false;
-  bool _useDemoMode = false;
 
   static const _cornerLabels = [
     'Top-Left',
@@ -57,7 +56,6 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
     state.addCalibrationCorner(const Point(400, 50));
     state.addCalibrationCorner(const Point(450, 350));
     state.addCalibrationCorner(const Point(50, 350));
-    setState(() => _useDemoMode = true);
     _performCalibration();
   }
 
@@ -106,10 +104,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
               icon: const Icon(Icons.refresh),
               onPressed: () {
                 state.clearCalibrationCorners();
-                setState(() {
-                  _calibrationDone = false;
-                  _useDemoMode = false;
-                });
+                setState(() => _calibrationDone = false);
               },
               tooltip: 'Reset all corners',
             ),

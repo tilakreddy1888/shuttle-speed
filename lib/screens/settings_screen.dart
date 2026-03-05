@@ -260,7 +260,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Switch.adaptive(
             value: value,
             onChanged: onChanged,
-            activeColor: AppTheme.primary,
+            activeTrackColor: AppTheme.primary,
           ),
         ],
       ),
